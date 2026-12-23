@@ -27,6 +27,16 @@ class MenuItem extends Model
         'is_featured' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        // القسم الأساسي لا يبقى مسجلاً كقسم إضافي، حتى لا يُحسب المنتج مرتين
+        static::updated(function (self $item): void {
+            if ($item->wasChanged('category_id')) {
+                $item->extraCategories()->detach($item->category_id);
+            }
+        });
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);

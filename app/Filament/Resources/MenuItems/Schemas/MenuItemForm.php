@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\MenuItems\Schemas;
 
+use App\Models\Category;
 use App\Support\CompressedImageUploader;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -19,29 +22,38 @@ class MenuItemForm
     {
         return $schema
             ->components([
-                Select::make('category_id')
-                    ->label('التصنيف')
-                    ->relationship('category', 'name')
-                    ->live()
-                    ->afterStateUpdated(function ($state, Get $get, Set $set): void {
-                        // إذا صار القسم الأصلي هو نفسه أحد الأقسام الإضافية، يُحذف من الإضافية
-                        $set('extraCategories', array_values(array_diff($get('extraCategories') ?? [], [$state])));
-                    })
-                    ->required(),
-                Select::make('extraCategories')
-                    ->label('يظهر أيضاً في أقسام أخرى')
-                    ->helperText('اختر قسماً إضافياً (مثل قسم شتوي) ليظهر المنتج فيه مع قسمه الأصلي. القسم الأصلي لا يظهر في الخيارات.')
-                    ->relationship(
-                        'extraCategories',
-                        'name',
-                        modifyQueryUsing: fn (Builder $query, Get $get) => $query->when(
-                            $get('category_id'),
-                            fn (Builder $q, $categoryId) => $q->whereKeyNot($categoryId),
-                        ),
-                    )
-                    ->multiple()
-                    ->preload()
-                    ->searchable(),
+                Section::make('أين يظهر المنتج؟')
+                    ->description('اختر القسم الأساسي، ثم علّم أي أقسام أخرى تريد أن يظهر فيها المنتج أيضاً.')
+                    ->schema([
+                        Select::make('category_id')
+                            ->label('القسم الأساسي')
+                            ->options(fn (): array => Category::groupedOptions())
+                            ->searchable()
+                            ->live()
+                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                // إذا صار القسم الأساسي هو نفسه أحد الأقسام الإضافية، يُحذف من الإضافية
+                                $set('extraCategories', array_values(array_diff($get('extraCategories') ?? [], [$state])));
+                            })
+                            ->required(),
+                        CheckboxList::make('extraCategories')
+                            ->label('يظهر أيضاً في')
+                            ->relationship(
+                                'extraCategories',
+                                'name',
+                                modifyQueryUsing: fn (Builder $query, Get $get) => $query
+                                    ->when(
+                                        $get('category_id'),
+                                        fn (Builder $q, $categoryId) => $q->whereKeyNot($categoryId),
+                                    )
+                                    ->orderBy('categories.is_winter')
+                                    ->orderBy('categories.sort_order')
+                                    ->orderBy('categories.id'),
+                            )
+                            ->getOptionLabelFromRecordUsing(fn (Category $record): string => $record->displayName())
+                            ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
+                            ->visible(fn (Get $get): bool => filled($get('category_id'))),
+                    ])
+                    ->columnSpanFull(),
                 TextInput::make('name')
                     ->label('اسم المنتج')
                     ->required(),

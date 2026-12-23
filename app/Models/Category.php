@@ -37,6 +37,31 @@ class Category extends Model
         return $this->belongsToMany(MenuItem::class, 'category_menu_item');
     }
 
+    /** اسم يميّز القسم الشتوي عن قسم المنيو العادي الذي يحمل الاسم نفسه */
+    public function displayName(): string
+    {
+        return $this->is_winter ? "❄️ {$this->name} (شتوي)" : $this->name;
+    }
+
+    /**
+     * خيارات الأقسام للقوائم المنسدلة، مجمّعة: المنيو العادي ثم الشتوي
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function groupedOptions(): array
+    {
+        return static::query()
+            ->orderBy('is_winter')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (self $category): string => $category->is_winter ? '❄️ الأقسام الشتوية' : 'أقسام المنيو')
+            ->map(fn ($categories): array => $categories
+                ->mapWithKeys(fn (self $category): array => [$category->id => $category->displayName()])
+                ->all())
+            ->all();
+    }
+
     /** عدد كل المنتجات الظاهرة في القسم (الأصلية + المضافة) */
     public function totalItemsCount(): int
     {
